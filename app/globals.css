@@ -726,6 +726,12 @@ h1 {
   border-color: #292930;
 }
 
+.history-legend {
+  color: #9ca6ba;
+  font-size: 13px;
+  margin: 0;
+}
+
 .status-summary {
   display: flex;
   align-items: center;

@@ -64,6 +64,18 @@ When("monitoring reports {string}", function (results) {
   }).reverse() };
 });
 
+When("a second instance fails two consecutive checks", function () {
+  const second = "https://second.example.com/";
+  this.platform.instances.push(second);
+  this.platform.checks[second] = [false, false];
+});
+
+Then("the platform history labels the latest state as online", function () {
+  const html = renderView(this.platform);
+  assert.match(html, /class="platform-history"><div class="status-stack"><span aria-label="Online"/);
+  assert.doesNotMatch(html, /Fully healthy/);
+});
+
 Then("the latest instance box is {word}", function (color) {
   assert.ok(colorStatus[color], `Unsupported color: ${color}`);
   assert.equal(boxes(this.platform)[0], colorStatus[color]);

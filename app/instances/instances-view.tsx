@@ -8,8 +8,8 @@ import { relativeCheckTime } from "../lib/check-time";
 import { uptimeSummary } from "../lib/uptime";
 
 import {
-  instanceStateHistory, platformStateHistory, statusLabels,
-  type DashboardStatus,
+  instanceStateHistory, platformStateHistory,
+  type PlatformState, type InstanceState,
 } from "../lib/status";
 
 type InstancesViewProps = {
@@ -31,8 +31,11 @@ function displayInstanceName(instance: string) {
   }
 }
 
-function StatusBar({ status }: { status: DashboardStatus }) {
-  const label = status === "warning" ? "Offline" : statusLabels[status];
+// Platform history tracks availability even when some instances are offline.
+const historyLabels = { healthy: "Online", critical: "Offline", warning: "Offline", unknown: "Unchecked" };
+
+function StatusBar({ status }: { status: PlatformState["status"] | InstanceState["status"] }) {
+  const label = historyLabels[status];
   return (
     <span
       aria-label={label}
@@ -111,7 +114,7 @@ export default function InstancesView({ platformId }: InstancesViewProps) {
         <button className="delete-platform-button" disabled={!platform.id || deletingPlatform} onClick={() => void removePlatform()} type="button">
           {deletingPlatform ? "Deleting…" : "Delete platform"}
         </button>
-        <p className="status-legend">Green: healthy · Amber: instance offline · Red: platform offline · Gray: unchecked</p>
+        <p className="history-legend">Green means online · Amber means instance offline · Red means platform offline · Gray means unchecked</p>
         <p className="status-note">Checked every 2 seconds{platform.checkedAt ? ` · Last checked ${new Date(platform.checkedAt).toLocaleTimeString()}` : " · Awaiting first check"}</p>
         <p className={`platform-uptime platform-uptime--${platformUptime.meetsTarget === null ? "none" : platformUptime.meetsTarget ? "ok" : "below"}`}>{platformUptime.label} {platformUptime.coverage}{platformUptime.provisional ? " · provisional" : ""}</p>
         {error ? <p className="form-error" role="alert">{error}</p> : null}
