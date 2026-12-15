@@ -1,7 +1,8 @@
 import { uptimePercent } from "./uptime.ts";
 
 export type CheckStatus = "healthy" | "critical" | "unknown";
-export type DashboardStatus = CheckStatus | "warning";
+export type DashboardHealth = CheckStatus | "partial";
+export type DashboardStatus = DashboardHealth | "warning";
 export type PlatformState = { status: CheckStatus; timestamp: string | null };
 export type InstanceState = { status: "healthy" | "warning" | "unknown"; timestamp: string | null };
 export type UptimeSample = { good: number; samples: number; firstSampleAt: string; lastSampleAt: string };
@@ -100,12 +101,34 @@ export function daysSinceOutage(platform: Platform, now: number): number {
   return Math.max(0, Math.floor((now - timestamp) / 86_400_000));
 }
 
+// The dashboard shows lost redundancy separately from platform availability.
+function dashboardHealth(platform: Platform) {
+  const counts = { healthy: 0, critical: 0, unknown: 0 };
+  for (const instance of platform.instances) counts[instanceStatus(platform, instance)]++;
+  let health: DashboardHealth = "unknown";
+  if (counts.healthy && counts.critical) health = "partial";
+  else if (counts.unknown === 0 && counts.healthy) health = "healthy";
+  else if (counts.unknown === 0 && counts.critical) health = "critical";
+  return { health, online: counts.healthy, unchecked: counts.unknown };
+}
+
+export function dashboardDetails(platform: Platform) {
+  const { health, online, unchecked } = dashboardHealth(platform);
+  const recovered = health === "healthy" && checkHistoryIndices.some(
+    (index) => index > 0 && platformStatus(platform, index) === "critical",
+  );
+  const status: DashboardStatus = recovered ? "warning" : health;
+  return { status, online, unchecked };
+}
+
 export function dashboardStatus(platform: Platform): DashboardStatus {
-  const current = platformStatus(platform);
-  if (current !== "healthy") return current;
-  return checkHistoryIndices.some((index) => index > 0 && platformStatus(platform, index) === "critical")
-    ? "warning"
-    : "healthy";
+  return dashboardDetails(platform).status;
+}
+
+export function healthSummary(platforms: readonly Platform[]) {
+  const totals: Record<DashboardHealth, number> = { healthy: 0, partial: 0, critical: 0, unknown: 0 };
+  for (const platform of platforms) totals[dashboardHealth(platform).health]++;
+  return totals;
 }
 
 export type DashboardSort = "alphabetical" | "status" | "sla-ascending" | "sla-descending";
@@ -113,9 +136,10 @@ export type DashboardSort = "alphabetical" | "status" | "sla-ascending" | "sla-d
 // Known outages first; inconclusive checks stay ahead of confirmed health.
 const dashboardStatusOrder: Record<DashboardStatus, number> = {
   critical: 0,
-  warning: 1,
-  unknown: 2,
-  healthy: 3,
+  partial: 1,
+  warning: 2,
+  unknown: 3,
+  healthy: 4,
 };
 
 export function sortDashboardPlatforms(platforms: readonly Platform[], sort: DashboardSort): Platform[] {
@@ -138,10 +162,11 @@ export function sortDashboardPlatforms(platforms: readonly Platform[], sort: Das
 }
 
 export const statusLabels: Record<DashboardStatus, string> = {
-  healthy: "Healthy (fewer than two consecutive failed checks)",
-  critical: "Offline",
-  warning: "All instances were offline during the displayed window; now recovered",
-  unknown: "No conclusive health check",
+  healthy: "Fully healthy",
+  partial: "Partial failure",
+  critical: "Down",
+  warning: "Recovered",
+  unknown: "Unchecked",
 };
 
 // Sample health checks keep the dashboard and detail views consistent.

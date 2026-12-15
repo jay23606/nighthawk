@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { dashboardStatus, instanceStatus, platformStatus, defaultPlatforms, platformStateHistory, sortDashboardPlatforms } from "../app/lib/status.ts";
+import { dashboardDetails, healthSummary, dashboardStatus, instanceStatus, platformStatus, defaultPlatforms, platformStateHistory, sortDashboardPlatforms } from "../app/lib/status.ts";
 
 function platform(a, b) {
   return { id: "test", name: "test.example.com", instances: ["a", "b"], checks: { a, b } };
@@ -74,12 +74,29 @@ test("SLA sorts use the displayed percentage and platform totals rather than ins
   }
 });
 
-test("a successful instance keeps the platform green despite a failed instance", () => {
+test("a working instance keeps a partial failure available", () => {
   const data = platform([true], [false, false, false]);
   assert.equal(instanceStatus(data, "a"), "healthy");
   assert.equal(instanceStatus(data, "b"), "critical");
   assert.equal(platformStatus(data), "healthy");
-  assert.equal(dashboardStatus(data), "healthy");
+  assert.equal(dashboardStatus(data), "partial");
+  assert.deepEqual(dashboardDetails(data), { status: "partial", online: 1, unchecked: 0 });
+});
+
+test("summary counts each platform once, including recovered, pending and empty platforms", () => {
+  const recovered = platform([true, false, false], [true, false, false]);
+  const partial = platform([true, false, false], [false, false, false]);
+  const down = platform([false, false], [false, false]);
+  const pending = platform([true], [false]);
+  const healthy = platform([true], [false, true]);
+  assert.equal(dashboardStatus(recovered), "warning");
+  assert.deepEqual(dashboardDetails(pending), { status: "unknown", online: 1, unchecked: 1 });
+  assert.equal(dashboardStatus(platform([false, false], [])), "unknown");
+  assert.deepEqual(healthSummary([healthy, pending, partial, down, recovered, { instances: [] }]),
+    { healthy: 2, partial: 1, critical: 1, unknown: 2 });
+  assert.deepEqual(sortDashboardPlatforms([healthy, pending, recovered, partial, down], "status").map(dashboardStatus),
+    ["critical", "partial", "warning", "unknown", "healthy"]);
+  assert.deepEqual(healthSummary([]), { healthy: 0, partial: 0, critical: 0, unknown: 0 });
 });
 
 test("all instances offline now takes precedence over window history", () => {
@@ -88,7 +105,7 @@ test("all instances offline now takes precedence over window history", () => {
   assert.equal(dashboardStatus(data), "critical");
 });
 
-test("a recovered total outage is amber only on the dashboard", () => {
+test("a recovered total outage is marked on the dashboard", () => {
   const data = platform([true, false, false, false, true], [true, false, false, false, true]);
   assert.equal(dashboardStatus(data), "warning");
   assert.equal(platformStatus(data), "healthy");
@@ -110,7 +127,7 @@ test("missing checks and empty platforms cannot imply success or total outage", 
   assert.equal(dashboardStatus(legacy), "unknown");
 });
 
-test("outages outside the displayed window do not turn the dashboard amber", () => {
+test("outages outside the displayed window do not show as recently recovered", () => {
   assert.equal(dashboardStatus(platform([true, true, true, false], [true, true, true, false])), "healthy");
 });
 

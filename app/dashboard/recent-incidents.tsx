@@ -4,6 +4,7 @@ import Link from "next/link";
 import { Fragment, useEffect, useId, useMemo, useState } from "react";
 import { groupIncidentDays, incidentDuration, recentIncidents, sameAsPlatform, type Incident, type IncidentDay } from "../lib/incidents";
 import type { Platform } from "../lib/status";
+import { InfoButton } from "./status-help";
 
 function EventTime({ value, format }: { value: string | null; format: "date" | "time" }) {
   if (!value || !Number.isFinite(Date.parse(value))) return <>Time unavailable</>;
@@ -37,12 +38,16 @@ function IncidentRow({ incident, repeated, now }: { incident: Incident; repeated
         {incident.recovered ? "Recovered" : incident.currentStatus === "unknown" ? "Recovery unconfirmed" : "Ongoing"}
       </span></td>
       <td className="incident-timing" title={incident.recovered ? startedTitle : undefined}>
+        <span className="incident-mobile-label">{incident.recovered ? "Recovered" : "Started"} </span>
         <EventTime value={incident.recovered ? incident.recoveredAt : incident.startedAt} format="time" />
       </td>
       <td className="incident-duration" title={!incident.recovered && incident.currentStatus === "unknown" ? "Unresolved duration; recovery is unconfirmed" : undefined}>
+        <span className="incident-mobile-label">Down for </span>
         <strong>{now === null ? "…" : incidentDuration(incident, now)}</strong>
       </td>
-      <td className="incident-timing incident-started">{incident.recovered ? <EventTime value={incident.startedAt} format="time" /> : null}</td>
+      <td className="incident-timing incident-started">{incident.recovered ? (
+        <><span className="incident-mobile-label">Started </span><EventTime value={incident.startedAt} format="time" /></>
+      ) : null}</td>
     </tr>
   );
 }
@@ -59,7 +64,7 @@ function IncidentTable({ days, now }: { days: IncidentDay[]; now: number | null 
       <button type="button" onClick={() => setAll(false)}>Expand all</button>
       <button type="button" onClick={() => setAll(true)}>Collapse all</button>
     </div>
-    <div className="incident-table-scroll" role="region" aria-label="Recent incident details" tabIndex={0}>
+    <div className="incident-table-scroll">
       <table className="incident-table">
         <caption className="sr-only">Recent instance incidents</caption>
         <thead><tr>
@@ -106,8 +111,13 @@ export function RecentIncidents({ platforms, error }: { platforms: Platform[]; e
   const days = useMemo(() => groupIncidentDays(incidents), [incidents]);
   return (
     <section className="recent-incidents" aria-labelledby="recent-incidents-heading">
-      <h2 id="recent-incidents-heading">Recent incidents</h2>
-      <p className="status-note">Latest 10 instance outages, grouped by local day, newest failure or recovery first. Squares show current instance health; durations run from the second consecutive failed check to confirmed recovery.</p>
+      <div className="incident-heading">
+        <h2 id="recent-incidents-heading">Recent incidents</h2>
+        <InfoButton label="How incidents work">
+          <p>The latest 10 instance outages are grouped by local day, with the newest failure or recovery first.</p>
+          <p>Squares show current instance health. Downtime starts at the second consecutive failed check and ends at confirmed recovery.</p>
+        </InfoButton>
+      </div>
       {error ? <p className="status-note">Incident history may be out of date while monitoring results are unavailable.</p> : null}
       {incidents.length ? <IncidentTable days={days} now={now} /> : (
         <p className="incident-empty">{error ? "Unable to load incident history." : "No incidents in the available history."}</p>

@@ -15,3 +15,12 @@ export function relativeCheckTime(timestamp: string, now: number): string {
     : [Math.floor(seconds / 86400), "day"];
   return `${value} ${unit}${value === 1 ? "" : "s"} ago`;
 }
+
+export function latestCheckTime(platforms: readonly Platform[]): string | undefined {
+  let latest: string | undefined;
+  for (const platform of platforms) {
+    const time = checkTime(platform, 0);
+    if (time && (!latest || Date.parse(time) > Date.parse(latest))) latest = time;
+  }
+  return latest;
+}

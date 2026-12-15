@@ -1,3 +1,4 @@
+import { statusHelp } from "./status-help-view.mjs";
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { readFileSync } from "node:fs";
@@ -19,6 +20,7 @@ const { code } = await transform(readFileSync(new URL("../app/dashboard/recent-i
 const exports = {};
 runInNewContext(code, { exports, require(name) {
   if (name === "react") return { ...React, useState: (initial) => [initial === null ? now : initial, () => {}] };
+  if (name === "./status-help") return statusHelp;
   if (name === "../lib/incidents") return incidents;
   if (name === "next/link") return ({ children, ...props }) => React.createElement("a", props, children);
   return require(name);
@@ -29,6 +31,10 @@ const p = (history) => ({ id: "p", name: "Example", instances: ["https://a.examp
 
 test("incident table exposes column labels, state without color, instance, exact times, downtime and detail links", () => {
   const html = render([p([failure])]);
+  assert.match(html, /aria-expanded="false" aria-label="How incidents work"/);
+  assert.doesNotMatch(html, /latest 10 instance outages/i);
+  assert.match(html, /incident-label--open/);
+  assert.match(html, /incident-mobile-label">Down for /);
   for (const label of ["Platform", "Status", "Recovered / started", "Down for"]) {
     assert.equal(html.split(`<th scope="col">${label}</th>`).length - 1, 1, label);
   }
@@ -158,7 +164,7 @@ test("day headings combine different hours with incident counts and accessible d
   assert.match(headings[0], /3 incidents/);
   assert.match(headings[1], /1 incident/);
   assert.doesNotMatch(html, /incident-hour|Hour unavailable|grouped by local day and hour/);
-  assert.equal((html.match(/aria-expanded=/g) ?? []).length, 2, "only days have disclosure controls");
+  assert.equal((html.match(/class="incident-group-toggle"/g) ?? []).length, 2, "one disclosure per day");
   assert.match(html, /Expand all/);
   assert.match(html, /Collapse all/);
   for (const match of html.matchAll(/aria-controls="([^"]+)"/g)) {
@@ -184,6 +190,7 @@ test("day toggles hide all their incidents, survive refresh, and support bulk ac
       return [hooks[index], (update) => { hooks[index] = typeof update === "function" ? update(hooks[index]) : update; }];
     } };
     if (name === "react/jsx-runtime") return { ...runtime, jsx: capture(runtime.jsx), jsxs: capture(runtime.jsxs) };
+    if (name === "./status-help") return statusHelp;
     if (name === "../lib/incidents") return incidents;
     if (name === "next/link") return ({ children, ...props }) => React.createElement("a", props, children);
     return require(name);

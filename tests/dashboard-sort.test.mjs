@@ -1,3 +1,4 @@
+import { statusHelp } from "./status-help-view.mjs";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { createRequire } from "node:module";
@@ -53,7 +54,7 @@ test("dashboard sort menu switches the rendered platform cards between both SLA 
       if (name === "../lib/use-platforms") return { usePlatforms: () => ({ platforms }) };
       if (name === "../lib/health-url") return {};
       if (name === "./recent-incidents") return { RecentIncidents: () => null };
-      if (name === "./status-help") return { StatusLegend: () => null, StatusInfo: () => null };
+      if (name === "./status-help") return statusHelp;
       if (name === "next/link") return ({ children, ...props }) => React.createElement("a", props, children);
       return require(name);
     },
@@ -81,7 +82,7 @@ test("dashboard sort menu switches the rendered platform cards between both SLA 
 
 test("dashboard name filter updates cards as typed, preserves sorting, and clears", () => {
   let platforms = [
-    { id: "beta", name: "beta.example.com", instances: [] },
+    { id: "beta", name: "beta.example.com", instances: ["a", "b", "c", "d"], checks: { a: [true], b: [true], c: [true], d: [false, false] } },
     { id: "alpha", name: "Alpha.example.com", instances: [] },
     { id: "other", name: "other.test", instances: [] },
   ];
@@ -107,7 +108,7 @@ test("dashboard name filter updates cards as typed, preserves sorting, and clear
       if (name === "./recent-incidents") return {
         RecentIncidents: ({ platforms }) => React.createElement("aside", { "data-platform-count": platforms.length }),
       };
-      if (name === "./status-help") return { StatusLegend: () => null, StatusInfo: () => null };
+      if (name === "./status-help") return statusHelp;
       if (name === "next/link") return ({ children, ...props }) => React.createElement("a", props, children);
       return require(name);
     },
@@ -132,11 +133,17 @@ test("dashboard name filter updates cards as typed, preserves sorting, and clear
   const initial = render();
   assert.equal(filterInput(initial).props.type, "search");
   assert.match(renderToStaticMarkup(initial), /<label for="platform-filter">Filter by platform name<\/label>/);
-  assert.deepEqual(cardIds(initial), ["alpha", "beta", "other"]);
+  assert.deepEqual(cardIds(initial), ["beta", "alpha", "other"]);
+  const html = renderToStaticMarkup(initial);
+  assert.match(html, /platform-tile--partial">0<span>days since outage/);
+  assert.match(html, /platform-online--partial">3\/4 online/);
+  assert.match(html, /aria-label="View instances for beta.example.com, Partial failure, 3\/4 online/);
 
   let view = search("  ALPHA.EXAMPLE.COM  ");
   assert.deepEqual(cardIds(view), ["alpha"]);
   assert.match(renderToStaticMarkup(view), /1 of 3 shown/);
+  assert.match(renderToStaticMarkup(view), /<strong>1<\/strong> Partial failure/);
+  assert.match(renderToStaticMarkup(view), /<strong>2<\/strong> Unchecked/);
   assert.match(renderToStaticMarkup(view), /data-platform-count="3"/);
 
   view = search("EXAMPLE");

@@ -3,13 +3,13 @@
 import Link from "next/link";
 import { FormEvent, useEffect, useState } from "react";
 
-import { dashboardStatus, daysSinceOutage, sortDashboardPlatforms, statusLabels, type DashboardSort, type Platform } from "../lib/status";
+import { dashboardDetails, daysSinceOutage, sortDashboardPlatforms, statusLabels, type DashboardSort, type Platform } from "../lib/status";
 
 import { usePlatforms, savePlatforms } from "../lib/use-platforms";
 import { healthUrl } from "../lib/health-url";
-import { uptimeSummary } from "../lib/uptime";
+import { uptimeCoverageDays, uptimeSummary } from "../lib/uptime";
 import { RecentIncidents } from "./recent-incidents";
-import { StatusInfo, StatusLegend } from "./status-help";
+import { StatusSummary } from "./status-help";
 
 function hostnameFromInput(value: string) {
   const candidate = value.trim();
@@ -39,6 +39,49 @@ function instanceUrlFromInput(value: string) {
   } catch {
     return null;
   }
+}
+
+function PlatformCard({ platform, now }: { platform: Platform; now: number }) {
+  const { status, online, unchecked } = dashboardDetails(platform);
+  const total = platform.instances.length;
+  const availability = [
+    total === 0 && "No instances",
+    unchecked < total && `${online}/${total} online`,
+    unchecked > 0 && `${unchecked} unchecked`,
+  ].filter(Boolean).join(" · ");
+  const days = daysSinceOutage(platform, now);
+  const dayLabel = days === 1 ? "day since outage" : "days since outage";
+  const uptime = uptimeSummary(platform.platformUptime, now);
+  const uptimeClass = uptime.meetsTarget === null ? "none" : uptime.meetsTarget ? "ok" : "below";
+  const description = [
+    platform.name, statusLabels[status], availability, `${days} ${dayLabel}`,
+    uptime.label, uptime.coverage, uptime.provisional && "provisional",
+  ].filter(Boolean).join(", ");
+
+  return (
+    <article className="platform-card-container">
+      <Link
+        aria-label={`View instances for ${description}`}
+        className="platform-card"
+        href={`/instances/${encodeURIComponent(platform.id)}`}
+        title={description}
+      >
+        <div className={`platform-tile platform-tile--${status}`}>
+          {days}
+          <span>{dayLabel}</span>
+        </div>
+        <h2>{platform.name}</h2>
+        <p className={`platform-online platform-online--${status}`}>
+          {availability}{status === "warning" && " · Recovered"}
+        </p>
+        <p className={`platform-uptime platform-uptime--${uptimeClass}`}>
+          {uptime.label}
+          {uptime.coverage && platform.platformUptime && ` · ${uptimeCoverageDays(platform.platformUptime, now)}d`}
+          {uptime.provisional && " · provisional"}
+        </p>
+      </Link>
+    </article>
+  );
 }
 
 export default function Dashboard() {
@@ -137,6 +180,7 @@ export default function Dashboard() {
     } finally { setSaving(false); }
   };
 
+  const now = Date.now();
   const filter = platformFilter.trim().toLowerCase();
   const platforms = sortDashboardPlatforms(
     createdPlatforms.filter((platform) => platform.name.toLowerCase().includes(filter)),
@@ -156,85 +200,53 @@ export default function Dashboard() {
         </button>
       </header>
 
+      <StatusSummary platforms={createdPlatforms} />
       <div className="dashboard-content">
         <section className="platforms" aria-labelledby="platforms-heading">
           <div className="platforms-heading">
-            <div>
-              <h1 id="platforms-heading">Platforms</h1>
-              <p>Monitor your deployed sites and their instances.</p>
-            </div>
+            <h1 id="platforms-heading">Platforms</h1>
             <span aria-live="polite">
               {filter ? `${platforms.length} of ${createdPlatforms.length} shown` : `${createdPlatforms.length} total`}
             </span>
           </div>
-          <div className="platform-filter">
-            <label htmlFor="platform-filter">Filter by platform name</label>
-            <div className="platform-filter-controls">
-              <input
-                id="platform-filter"
-                type="search"
-                placeholder="Type a platform name…"
-                value={platformFilter}
-                onChange={(event) => setPlatformFilter(event.target.value)}
-              />
-              {platformFilter ? (
-                <button type="button" onClick={() => setPlatformFilter("")}>Clear</button>
-              ) : null}
+          <div className="platform-controls">
+            <div className="platform-filter">
+              <label htmlFor="platform-filter">Filter by platform name</label>
+              <div className="platform-filter-controls">
+                <input
+                  id="platform-filter"
+                  type="search"
+                  placeholder="Type a platform name…"
+                  value={platformFilter}
+                  onChange={(event) => setPlatformFilter(event.target.value)}
+                />
+                {platformFilter ? (
+                  <button type="button" onClick={() => setPlatformFilter("")}>Clear</button>
+                ) : null}
+              </div>
             </div>
-          </div>
-          <div className="platform-sort">
-            <label htmlFor="platform-sort">Sort by</label>
-            <select
-              id="platform-sort"
-              value={sort}
-              onChange={(event) => setSort(event.target.value as DashboardSort)}
-            >
-              <option value="alphabetical">Alphabetical (A–Z)</option>
-              <option value="status">Status (worst first)</option>
-              <option value="sla-ascending">SLA (ascending)</option>
-              <option value="sla-descending">SLA (descending)</option>
-            </select>
-            <StatusLegend />
-            <StatusInfo />
+            <div className="platform-sort">
+              <label htmlFor="platform-sort">Sort by</label>
+              <select
+                id="platform-sort"
+                value={sort}
+                onChange={(event) => setSort(event.target.value as DashboardSort)}
+              >
+                <option value="alphabetical">Alphabetical (A–Z)</option>
+                <option value="status">Status (worst first)</option>
+                <option value="sla-ascending">SLA (ascending)</option>
+                <option value="sla-descending">SLA (descending)</option>
+              </select>
+            </div>
           </div>
           {error ? <p className="form-error" role="alert">{error}</p> : null}
           {filter && !platforms.length && !error ? (
             <p className="platform-filter-empty" role="status">No platforms match your search.</p>
           ) : null}
           <div className="platform-grid" aria-label="Platform status overview">
-            {platforms.map((platform) => {
-              const days = daysSinceOutage(platform, Date.now());
-              const outageAge = `${days} ${days === 1 ? "day" : "days"} since outage`;
-              return (
-                <article className="platform-card-container" key={platform.id}>
-                  <Link
-                    aria-label={`View instances for ${platform.name}`}
-                    className="platform-card"
-                    href={`/instances/${encodeURIComponent(platform.id)}`}
-                    title={`${platform.name}: ${outageAge}`}
-                  >
-                    <div
-                      aria-label={`${platform.name}: ${statusLabels[dashboardStatus(platform)]}, ${outageAge}`}
-                      className={`platform-tile platform-tile--${dashboardStatus(platform)}`}
-                      role="img"
-                    >
-                      {days}
-                    </div>
-                    <h2>{platform.name}</h2>
-                    <p>
-                      {platform.instances.length
-                        ? `${platform.instances.length} ${platform.instances.length === 1 ? "instance" : "instances"}`
-                        : "No instances"}
-                    </p>
-                    {(() => { const uptime = uptimeSummary(platform.platformUptime, Date.now()); return (
-                      <p className={`platform-uptime platform-uptime--${uptime.meetsTarget === null ? "none" : uptime.meetsTarget ? "ok" : "below"}`} title={uptime.coverage}>
-                        {uptime.label}{uptime.coverage ? ` ${uptime.coverage}` : ""}{uptime.provisional ? " · provisional" : ""}
-                      </p>
-                  ); })()}
-                </Link>
-              </article>
-              );
-            })}
+            {platforms.map((platform) => (
+              <PlatformCard key={platform.id} platform={platform} now={now} />
+            ))}
           </div>
         </section>
         <RecentIncidents platforms={createdPlatforms} error={error} />

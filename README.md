@@ -9,9 +9,15 @@ one successful check. One failure keeps a previously healthy instance
 online; a new instance stays unknown until its first success or second consecutive
 failure. Unknown results interrupt the failure streak. Outage durations start
 at the second failed check. Uptime percentages still count every raw probe result.
-The dashboard uses amber when a currently available platform had a total outage
-within the latest three check cycles.
-Each dashboard box shows only the number of full days since the most recent
+
+The dashboard summary covers all platforms, even while filtering. Green means
+every instance is online. Amber indicates a partial failure with both online
+and offline instances. Red means every instance is offline. Gray means there
+are too few confirmed results to classify the platform. A fully healthy
+platform that was down within the latest three checks also shows **Recovered**.
+**Last updated** uses the newest recorded check across all platforms.
+
+Each dashboard tile shows the number of full days since the most recent
 platform outage recovered. An ongoing outage shows 0. Platforms with no recorded
 outage count from creation; unavailable timestamps show 0. Individual instance
 failures do not reset the count while another instance keeps the platform online.
