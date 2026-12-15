@@ -34,6 +34,8 @@ test("last update uses the newest recorded check and never substitutes the polli
   const older = "2026-09-30T12:00:00+02:00";
   assert.equal(latestCheckTime([{ checkedAt: older }, {}, { checkTimes: [latest] }, { checkedAt: "bad" }]), latest);
   assert.equal(latestCheckTime([{ checkedAt: latest }, { checkTimes: [older] }]), latest);
+  assert.equal(latestCheckTime([{ checkTimes: [null, latest] }, { checkedAt: older }]), latest);
+  assert.equal(latestCheckTime([{ checkTimes: [null, "bad", older] }]), older);
   assert.equal(latestCheckTime([{}, { checkTimes: [null] }]), undefined);
   assert.equal(latestCheckTime([]), undefined);
 });
