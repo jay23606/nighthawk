@@ -15,3 +15,20 @@ export function relativeCheckTime(timestamp: string, now: number): string {
     : [Math.floor(seconds / 86400), "day"];
   return `${value} ${unit}${value === 1 ? "" : "s"} ago`;
 }
+
+export function latestCheckTime(platforms: readonly Platform[]): string | undefined {
+  let latest: string | undefined;
+  let latestMs = -Infinity;
+  for (const platform of platforms) {
+    // Imported history can have gaps, including at the newest check.
+    for (const time of [platform.checkedAt, ...(platform.checkTimes ?? [])]) {
+      if (!time) continue;
+      const ms = Date.parse(time);
+      if (ms > latestMs) {
+        latestMs = ms;
+        latest = time;
+      }
+    }
+  }
+  return latest;
+}

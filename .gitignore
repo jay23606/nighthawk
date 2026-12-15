@@ -23,3 +23,7 @@ next-env.d.ts
 /.*-test-*
 /.bdd-sqlite-*
 /.*-results.log
+
+# Local dashboard preview and screenshot
+/.cw-servers.json
+/nighthawk-dashboard.png

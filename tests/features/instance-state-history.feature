@@ -44,6 +44,11 @@ Feature: Instance boxes represent state changes
   Scenario: A newly added platform has one gray summary box
     Then the platform boxes from newest to oldest are "gray"
 
+  Scenario: An available platform can have a failed instance
+    When monitoring reports "online, online"
+    And a second instance fails two consecutive checks
+    Then the platform history labels the latest state as online
+
   Scenario Outline: Platform summary boxes represent aggregate state changes
     When monitoring reports "<results>"
     Then the platform boxes from newest to oldest are "<colors>"

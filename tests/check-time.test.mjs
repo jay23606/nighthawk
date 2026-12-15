@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { checkTime, relativeCheckTime } from "../app/lib/check-time.ts";
+import { checkTime, latestCheckTime, relativeCheckTime } from "../app/lib/check-time.ts";
 
 test("check times show elapsed seconds, minutes, hours and days", () => {
   const timestamp = "2026-09-30T12:00:00.000Z";
@@ -27,4 +27,15 @@ test("timestamps use recorded history, including gaps, without inventing legacy 
   assert.equal(checkTime({ checkedAt: latest }, 1), undefined);
   assert.equal(checkTime({}, 0), undefined);
   assert.equal(checkTime({ checkTimes: ["invalid"] }, 0), undefined);
+});
+
+test("last update uses the newest recorded check and never substitutes the polling time", () => {
+  const latest = "2026-09-30T11:00:00Z";
+  const older = "2026-09-30T12:00:00+02:00";
+  assert.equal(latestCheckTime([{ checkedAt: older }, {}, { checkTimes: [latest] }, { checkedAt: "bad" }]), latest);
+  assert.equal(latestCheckTime([{ checkedAt: latest }, { checkTimes: [older] }]), latest);
+  assert.equal(latestCheckTime([{ checkTimes: [null, latest] }, { checkedAt: older }]), latest);
+  assert.equal(latestCheckTime([{ checkTimes: [null, "bad", older] }]), older);
+  assert.equal(latestCheckTime([{}, { checkTimes: [null] }]), undefined);
+  assert.equal(latestCheckTime([]), undefined);
 });

@@ -100,7 +100,7 @@ test("mixed results, empty platforms, unknowns and dashboard recovery retain agg
     assert.equal(p.platformStateHistory[0].status, expected);
     assert.equal(p.checks[url].length, p.checks[second].length);
   }
-  assert.equal(dashboardStatus(store.list()[0]), "warning");
+  assert.equal(dashboardStatus(store.list()[0]), "partial");
   for (let i = 0; i < 3; i++) cycle(store, { [url]: true, [second]: true });
   assert.equal(dashboardStatus(store.list()[0]), "healthy");
   cycle(store, {}, 10, "empty");
@@ -366,7 +366,8 @@ test("an empty legacy dataset imports once and unmatched cycle lengths retain al
   const p = f.open().list()[0];
   assert.deepEqual(p.checks, { [url]: [true, false, true], [second]: [false, null, null] });
   assert.deepEqual(p.checkTimes, [null, null, null]);
-  assert.equal(dashboardStatus(p), "healthy");
+  assert.equal(platformStatus(p), "healthy");
+  assert.equal(dashboardStatus(p), "unknown");
 });
 
 test("the scheduler runs immediately, repeats every two seconds and stops", async (t) => {

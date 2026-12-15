@@ -5,16 +5,12 @@ import { test } from "node:test";
 const dashboard = readFileSync(new URL("../app/dashboard/page.tsx", import.meta.url), "utf8");
 const help = readFileSync(new URL("../app/dashboard/status-help.tsx", import.meta.url), "utf8");
 
-test("dashboard renders the legend and info icon instead of the explanatory paragraphs", () => {
-  assert.match(dashboard, /<StatusLegend \/>\s*<StatusInfo \/>\s*<\/div>/);
-  assert.doesNotMatch(dashboard, /status-note/);
+test("dashboard uses a single health summary and keeps explanatory copy in help", () => {
+  assert.match(dashboard, /<StatusSummary platforms=\{createdPlatforms\} \/>/);
   assert.doesNotMatch(dashboard, /Health checks run every 2 seconds/);
-});
-
-test("legend shows a swatch for each status in severity order", () => {
-  const entries = [...help.matchAll(/\{ status: "(\w+)", label: "(\w+)" \}/g)].map((match) => `${match[1]}:${match[2]}`);
-  assert.deepEqual(entries, ["healthy:Healthy", "warning:Recovered", "critical:Down", "unknown:Unchecked"]);
-  assert.match(help, /className=\{`status-swatch platform-tile--\$\{item\.status\}`\}/);
+  assert.match(help, /label="How status works"/);
+  assert.match(help, /Days count from recovery after a full outage/);
+  assert.match(help, /Partial failure/);
 });
 
 test("info popover carries the check interval and uptime definitions", () => {
